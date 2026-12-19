@@ -7,9 +7,16 @@ import "./global.css";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Agenda tu Cita",
-  description: "Sistema de citas sincronizado con recepción y asistente virtual",
+  title: "AgendIA | Citas y turnos",
+  description: "Agenda citas y solicita turnos desde AgendIA.",
   manifest: "/manifest.json",
+  icons: {
+    icon: [
+      { url: "/icons/agendia-icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/agendia-icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: "/icons/apple-touch-icon.png",
+  },
 };
 
 export const viewport: Viewport = {

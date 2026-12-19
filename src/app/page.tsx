@@ -1,4 +1,5 @@
 import Link from "next/link";
+import InstallApp from "./components/InstallApp";
 
 export default function HomePage() {
   return (
@@ -45,6 +46,8 @@ export default function HomePage() {
         </Link>
 
       </nav>
+
+      <InstallApp />
 
       <footer className="flex flex-col gap-3 border-t border-[#d8dfd8] pt-5 text-sm text-[#52635d] sm:flex-row sm:items-center sm:justify-between">
         <span>Atención organizada, sin complicaciones.</span>

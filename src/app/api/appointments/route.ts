@@ -13,8 +13,10 @@ type AppointmentRequest = {
 	serviceId: string;
 	date: string;
 	time: string;
-	fullName: string;
-	phone: string;
+	fullName?: string;
+	documentType?: string;
+	documentNumber?: string;
+	phone?: string;
 	channel?: "web" | "walk_in";
 };
 
@@ -28,10 +30,16 @@ function isAppointmentRequest(value: unknown): value is AppointmentRequest {
 		typeof body.serviceId === "string" &&
 		typeof body.date === "string" &&
 		typeof body.time === "string" &&
-		typeof body.fullName === "string" &&
-		typeof body.phone === "string" &&
+		(body.fullName === undefined || typeof body.fullName === "string") &&
+		(body.documentType === undefined || typeof body.documentType === "string") &&
+		(body.documentNumber === undefined || typeof body.documentNumber === "string") &&
+		(body.phone === undefined || typeof body.phone === "string") &&
 		(body.channel === undefined || body.channel === "web" || body.channel === "walk_in")
 	);
+}
+
+function normalizeDocument(value: string) {
+	return value.trim().replace(/[.\s-]/g, "").toUpperCase();
 }
 
 export async function POST(request: Request) {
@@ -46,15 +54,10 @@ export async function POST(request: Request) {
 		return NextResponse.json({ error: "Faltan datos para crear la cita." }, { status: 400 });
 	}
 
-	const fullName = body.fullName.trim();
-	const phone = body.phone.trim().replace(/[\s()-]/g, "");
 	if (
 		!body.serviceId ||
 		!isValidDate(body.date) ||
-		!AVAILABLE_SLOT_TIMES.includes(body.time) ||
-		fullName.length < 2 ||
-		fullName.length > 120 ||
-		!/^\+?\d{7,15}$/.test(phone)
+		!AVAILABLE_SLOT_TIMES.includes(body.time)
 	) {
 		return NextResponse.json({ error: "Revisa el servicio, fecha, horario y datos de contacto." }, { status: 400 });
 	}
@@ -62,17 +65,70 @@ export async function POST(request: Request) {
 	try {
 		const supabase = getSupabaseAdminClient();
 		const channel = body.channel ?? "web";
-		if (channel === "walk_in") {
-			const authorization = request.headers.get("authorization");
-			const accessToken = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
-			if (!accessToken) {
-				return NextResponse.json({ error: "Inicia sesión para registrar una cita presencial." }, { status: 401 });
-			}
+		const authorization = request.headers.get("authorization");
+		const accessToken = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
+		let authenticatedUser: { id: string } | null = null;
+		let profile: { full_name: string; document_type: string; document_number: string; phone: string; role: string } | null = null;
 
+		if (accessToken) {
 			const { data: { user }, error: authError } = await supabase.auth.getUser(accessToken);
 			if (authError || !user) {
 				return NextResponse.json({ error: "Tu sesión no es válida. Inicia sesión de nuevo." }, { status: 401 });
 			}
+			authenticatedUser = user;
+			const { data, error } = await supabase
+				.from("profiles")
+				.select("full_name, document_type, document_number, phone, role")
+				.eq("user_id", user.id)
+				.maybeSingle();
+			if (error) {
+				console.error("Unable to load patient profile", error);
+				return NextResponse.json({ error: "No se pudo validar el perfil." }, { status: 500 });
+			}
+			profile = data;
+		}
+
+		let fullName: string;
+		let documentType: string;
+		let documentNumber: string;
+		let phone: string;
+		let customerUserId: string | null = null;
+
+		if (channel === "walk_in") {
+			if (!authenticatedUser) {
+				return NextResponse.json({ error: "Inicia sesión como personal de recepción para registrar una cita presencial." }, { status: 401 });
+			}
+			if (profile?.role !== "admin") {
+				return NextResponse.json({ error: "Tu cuenta no tiene permisos administrativos." }, { status: 403 });
+			}
+			fullName = body.fullName?.trim() ?? "";
+			documentType = body.documentType ?? "CC";
+			documentNumber = normalizeDocument(body.documentNumber ?? "");
+			phone = body.phone?.trim().replace(/[\s()-]/g, "") ?? "";
+		} else if (authenticatedUser) {
+			if (!profile || profile.role !== "patient") {
+				return NextResponse.json({ error: "Tu cuenta no tiene un perfil de paciente completo." }, { status: 403 });
+			}
+			if (normalizeDocument(body.documentNumber ?? "") !== profile.document_number) {
+				return NextResponse.json({ error: "El documento no coincide con tu perfil." }, { status: 400 });
+			}
+			({ full_name: fullName, document_type: documentType, document_number: documentNumber, phone } = profile);
+			customerUserId = authenticatedUser.id;
+		} else {
+			fullName = body.fullName?.trim() ?? "";
+			documentType = body.documentType ?? "CC";
+			documentNumber = normalizeDocument(body.documentNumber ?? "");
+			phone = body.phone?.trim().replace(/[\s()-]/g, "") ?? "";
+		}
+
+		if (
+			fullName.length < 2 ||
+			fullName.length > 120 ||
+			!/^[A-Z0-9]{4,20}$/.test(documentNumber) ||
+			!/^[+]?\d{7,15}$/.test(phone) ||
+			!["CC", "CE", "TI", "PA", "PPT"].includes(documentType)
+		) {
+			return NextResponse.json({ error: "Revisa nombre, documento y teléfono." }, { status: 400 });
 		}
 
 		const { data: service, error: serviceError } = await supabase
@@ -115,9 +171,9 @@ export async function POST(request: Request) {
 
 		const existingCustomer = await supabase
 			.from("customers")
-			.select("id")
-			.eq("phone", phone)
-			.limit(1)
+			.select("id, auth_user_id")
+			.eq("document_type", documentType)
+			.eq("document_number", documentNumber)
 			.maybeSingle();
 
 		if (existingCustomer.error) {
@@ -125,11 +181,35 @@ export async function POST(request: Request) {
 			return NextResponse.json({ error: "No se pudo validar el cliente." }, { status: 500 });
 		}
 
+		if (
+			customerUserId &&
+			existingCustomer.data?.auth_user_id &&
+			existingCustomer.data.auth_user_id !== customerUserId
+		) {
+			return NextResponse.json({ error: "Este documento ya está asociado a otra cuenta." }, { status: 409 });
+		}
+
 		let customerId = existingCustomer.data?.id;
+		if (customerId && customerUserId && !existingCustomer.data?.auth_user_id) {
+			const { error } = await supabase
+				.from("customers")
+				.update({ auth_user_id: customerUserId })
+				.eq("id", customerId);
+			if (error) {
+				console.error("Unable to link customer profile", error);
+				return NextResponse.json({ error: "No se pudo asociar el perfil del paciente." }, { status: 500 });
+			}
+		}
 		if (!customerId) {
 			const { data: customer, error: customerError } = await supabase
 				.from("customers")
-				.insert({ full_name: fullName, phone })
+				.insert({
+					full_name: fullName,
+					phone,
+					document_type: documentType,
+					document_number: documentNumber,
+					auth_user_id: customerUserId,
+				})
 				.select("id")
 				.single();
 

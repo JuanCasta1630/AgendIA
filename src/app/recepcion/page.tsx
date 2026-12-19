@@ -1,7 +1,9 @@
 "use client";
 
-import { createClient, type Session } from "@supabase/supabase-js";
+import Link from "next/link";
+import type { Session } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
+import { getSupabaseBrowserClient } from "../lib/supabase-browser";
 
 type Appointment = {
   id: string;
@@ -35,36 +37,10 @@ const STATUS_LABEL: Record<Appointment["status"], string> = {
   no_show: "No asistió",
 };
 
-function createSupabaseClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-  if (!url || !anonKey) {
-    return null;
-  }
-
-  try {
-    const parsedUrl = new URL(url);
-    if (
-      (parsedUrl.protocol !== "https:" && parsedUrl.protocol !== "http:") ||
-      parsedUrl.pathname !== "/" ||
-      parsedUrl.search ||
-      parsedUrl.hash
-    ) {
-      return null;
-    }
-    return createClient(url, anonKey);
-  } catch {
-    return null;
-  }
-}
-
-const supabase = createSupabaseClient();
+const supabase = getSupabaseBrowserClient();
 
 function localDateValue() {
-  const now = new Date();
-  const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
-  return localDate.toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date());
 }
 
 function readableAuthError(message: string) {
@@ -83,10 +59,9 @@ function readableAuthError(message: string) {
 export default function RecepcionPage() {
   const [session, setSession] = useState<Session | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [checkingRole, setCheckingRole] = useState(true);
+  const [isAdminUser, setIsAdminUser] = useState(false);
   const [authError, setAuthError] = useState("");
-  const [isSigningIn, setIsSigningIn] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [selectedDate, setSelectedDate] = useState(localDateValue);
@@ -101,6 +76,8 @@ export default function RecepcionPage() {
   const [walkInTime, setWalkInTime] = useState("");
   const [walkInSlots, setWalkInSlots] = useState<string[]>([]);
   const [walkInName, setWalkInName] = useState("");
+  const [walkInDocumentType, setWalkInDocumentType] = useState("CC");
+  const [walkInDocumentNumber, setWalkInDocumentNumber] = useState("");
   const [walkInPhone, setWalkInPhone] = useState("");
   const [walkInError, setWalkInError] = useState("");
   const [walkInLoading, setWalkInLoading] = useState(false);
@@ -109,6 +86,7 @@ export default function RecepcionPage() {
   useEffect(() => {
     if (!supabase) {
       setAuthLoading(false);
+      setCheckingRole(false);
       return;
     }
 
@@ -142,6 +120,30 @@ export default function RecepcionPage() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!session || !supabase) {
+      setIsAdminUser(false);
+      setCheckingRole(false);
+      return;
+    }
+
+    let active = true;
+    setCheckingRole(true);
+    void supabase
+      .from("profiles")
+      .select("role")
+      .eq("user_id", session.user.id)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!active) return;
+        const profile = data as unknown as { role: string } | null;
+        setIsAdminUser(!error && profile?.role === "admin");
+        setCheckingRole(false);
+      });
+
+    return () => { active = false; };
+  }, [session]);
+
   const loadAppointments = useCallback(async () => {
     if (!supabase) {
       return;
@@ -157,7 +159,7 @@ export default function RecepcionPage() {
       .from("appointments")
       .select("id, start_time, end_time, status, channel, notes, customers(full_name, phone), services(name)")
       .gte("start_time", startOfDay)
-      .lte("start_time", endOfDay)
+      .lt("start_time", endOfDay)
       .order("start_time", { ascending: true });
 
     if (error) {
@@ -169,7 +171,7 @@ export default function RecepcionPage() {
   }, [selectedDate]);
 
   useEffect(() => {
-    if (!session || !supabase) {
+    if (!session || !isAdminUser || !supabase) {
       setAppointments([]);
       return;
     }
@@ -187,7 +189,7 @@ export default function RecepcionPage() {
     return () => {
       void supabase.removeChannel(realtimeChannel);
     };
-  }, [session, loadAppointments]);
+  }, [session, isAdminUser, loadAppointments]);
 
   useEffect(() => {
     if (!isWalkInOpen) {
@@ -249,21 +251,6 @@ export default function RecepcionPage() {
     return () => controller.abort();
   }, [isWalkInOpen, walkInDate, walkInServiceId]);
 
-  async function handleSignIn(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!supabase) {
-      return;
-    }
-
-    setIsSigningIn(true);
-    setAuthError("");
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-    if (error) {
-      setAuthError(readableAuthError(error.message));
-    }
-    setIsSigningIn(false);
-  }
-
   async function handleSignOut() {
     if (!supabase) {
       return;
@@ -284,7 +271,12 @@ export default function RecepcionPage() {
 
     setUpdatingAppointmentId(id);
     setAppointmentsError("");
-    const { error } = await supabase.from("appointments").update({ status }).eq("id", id);
+    const appointmentsTable = supabase.from("appointments") as unknown as {
+      update(values: { status: "completed" | "cancelled" }): {
+        eq(column: string, value: string): PromiseLike<{ error: { message: string } | null }>;
+      };
+    };
+    const { error } = await appointmentsTable.update({ status }).eq("id", id);
     if (error) {
       setAppointmentsError(`No se pudo actualizar la cita: ${error.message}`);
     } else {
@@ -295,7 +287,7 @@ export default function RecepcionPage() {
 
   async function createWalkIn(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!session || !walkInServiceId || !walkInTime) {
+    if (!session || !isAdminUser || !walkInServiceId || !walkInTime) {
       return;
     }
 
@@ -313,6 +305,8 @@ export default function RecepcionPage() {
           date: walkInDate,
           time: walkInTime,
           fullName: walkInName,
+          documentType: walkInDocumentType,
+          documentNumber: walkInDocumentNumber,
           phone: walkInPhone,
           channel: "walk_in",
         }),
@@ -369,45 +363,31 @@ export default function RecepcionPage() {
     return <p className="py-8 text-center text-slate-500" role="status">Verificando sesión...</p>;
   }
 
+  if (session && checkingRole) {
+    return <p className="py-8 text-center text-slate-500" role="status">Verificando permisos...</p>;
+  }
+
   if (!session) {
     return (
       <section className="mx-auto flex max-w-md flex-col gap-6 py-8">
         <header>
-          <h1 className="text-2xl font-bold text-slate-900">Acceso de recepción</h1>
-          <p className="mt-1 text-slate-600">Inicia sesión con tu cuenta autorizada.</p>
+          <p className="text-sm font-bold uppercase text-[#a63d2b]">AgendIA · Administración</p>
+          <h1 className="mt-1 text-2xl font-bold text-slate-900">Panel protegido</h1>
+          <p className="mt-1 text-slate-600">El panel solo está disponible para cuentas administradoras.</p>
         </header>
-        <form onSubmit={handleSignIn} className="flex flex-col gap-4">
-          <label className="flex flex-col gap-2">
-            <span className="text-sm font-medium text-slate-800">Correo electrónico</span>
-            <input
-              autoComplete="username"
-              className="min-h-12 rounded-lg border border-slate-300 bg-white px-3 text-base"
-              onChange={(event) => setEmail(event.target.value)}
-              required
-              type="email"
-              value={email}
-            />
-          </label>
-          <label className="flex flex-col gap-2">
-            <span className="text-sm font-medium text-slate-800">Contraseña</span>
-            <input
-              autoComplete="current-password"
-              className="min-h-12 rounded-lg border border-slate-300 bg-white px-3 text-base"
-              onChange={(event) => setPassword(event.target.value)}
-              required
-              type="password"
-              value={password}
-            />
-          </label>
-          {authError && <p className="text-sm text-red-700" role="alert">{authError}</p>}
-          <button
-            className="min-h-12 rounded-lg bg-slate-900 px-4 font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
-            disabled={isSigningIn}
-            type="submit"
-          >
-            {isSigningIn ? "Iniciando sesión..." : "Iniciar sesión"}
-          </button>
-        </form>
+        <Link className="grid min-h-12 w-fit place-items-center rounded-xl bg-[#174e43] px-5 font-bold text-white" href="/admin">
+          Ir al acceso administrativo
+        </Link>
+      </section>
+    );
+  }
+
+  if (!isAdminUser) {
+    return (
+      <section className="mx-auto flex max-w-lg flex-col gap-3 py-8" role="alert">
+        <h1 className="text-2xl font-bold text-slate-900">Acceso restringido</h1>
+        <p className="text-slate-600">Tu cuenta no tiene permisos de administrador.</p>
+        <button className="min-h-11 w-fit font-bold text-[#174e43] underline" onClick={handleSignOut} type="button">Cerrar sesión</button>
       </section>
     );
   }
@@ -432,6 +412,12 @@ export default function RecepcionPage() {
           >
             <span aria-hidden="true" className="mr-2 text-xl">+</span>Nueva cita presencial
           </button>
+          <Link
+            className="grid min-h-12 place-items-center rounded-xl border-2 border-[#174e43] bg-white px-4 text-sm font-bold text-[#174e43] hover:bg-[#edf5ee]"
+            href="/recepcion/turnos"
+          >
+            Gestionar turnos
+          </Link>
           <button
             className="min-h-12 rounded-xl border-2 border-[#b8c5bb] bg-white px-4 text-sm font-bold text-[#172521] hover:bg-[#f1f5f0] disabled:opacity-60"
             disabled={isSigningOut}
@@ -638,6 +624,34 @@ export default function RecepcionPage() {
                   value={walkInName}
                 />
               </label>
+              <div className="grid grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] gap-3">
+                <label className="flex flex-col gap-2">
+                  <span className="text-sm font-bold text-[#172521]">Tipo de documento</span>
+                  <select
+                    className="min-h-12 rounded-lg border-2 border-[#b8c5bb] bg-white px-2 text-base"
+                    onChange={(event) => setWalkInDocumentType(event.target.value)}
+                    value={walkInDocumentType}
+                  >
+                    <option value="CC">Cédula</option>
+                    <option value="CE">Cédula extranjería</option>
+                    <option value="TI">Tarjeta identidad</option>
+                    <option value="PA">Pasaporte</option>
+                    <option value="PPT">PPT</option>
+                  </select>
+                </label>
+                <label className="flex flex-col gap-2">
+                  <span className="text-sm font-bold text-[#172521]">Número de documento</span>
+                  <input
+                    autoComplete="off"
+                    className="min-h-12 rounded-lg border-2 border-[#b8c5bb] bg-white px-3 text-base"
+                    maxLength={20}
+                    minLength={4}
+                    onChange={(event) => setWalkInDocumentNumber(event.target.value)}
+                    required
+                    value={walkInDocumentNumber}
+                  />
+                </label>
+              </div>
               <label className="flex flex-col gap-2">
                 <span className="font-bold text-[#172521]">Teléfono</span>
                 <input

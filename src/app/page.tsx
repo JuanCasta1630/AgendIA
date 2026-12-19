@@ -19,7 +19,7 @@ export default function HomePage() {
             Tu atención, a un paso.
           </h1>
           <p className="mt-4 max-w-xl text-lg leading-8 text-[#52635d]">
-            Elige cómo continuar. Puedes reservar una cita o gestionar la agenda del día.
+            Elige si necesitas una cita programada o un turno para atención por llegada.
           </p>
         </div>
       </header>
@@ -40,22 +40,26 @@ export default function HomePage() {
         </Link>
 
         <Link
-          href="/recepcion"
-          className="group flex min-h-48 flex-col justify-between rounded-2xl border-2 border-[#a63d2b] bg-[#fffaf4] p-6 text-[#172521] shadow-lg shadow-[#a63d2b]/5 transition hover:-translate-y-1 hover:bg-white active:translate-y-0 sm:p-7"
+          href="/turnos"
+          className="group flex min-h-48 flex-col justify-between rounded-2xl border-2 border-[#d78a3e] bg-[#fff7e9] p-6 text-[#172521] shadow-lg shadow-[#d78a3e]/5 transition hover:-translate-y-1 hover:bg-white active:translate-y-0 sm:p-7"
         >
-          <span className="flex size-11 items-center justify-center rounded-full bg-[#a63d2b] text-xl text-white" aria-hidden="true">↗</span>
+          <span className="flex size-11 items-center justify-center rounded-full bg-[#8b5312] text-xl font-black text-white" aria-hidden="true">T</span>
           <span>
-            <span className="block text-2xl font-bold">Panel de Recepción</span>
-            <span className="mt-2 block text-base leading-6 text-[#52635d]">Consulta y administra las citas.</span>
+            <span className="block text-2xl font-bold">Solicitar Turno</span>
+            <span className="mt-2 block text-base leading-6 text-[#52635d]">Recibe un número para atención por llegada.</span>
           </span>
-          <span className="flex items-center justify-between border-t border-[#e6dcd1] pt-4 text-sm font-bold text-[#7d2c20]">
-            Acceso de personal <span aria-hidden="true" className="text-xl transition-transform group-hover:translate-x-1">→</span>
+          <span className="flex items-center justify-between border-t border-[#e7d8bd] pt-4 text-sm font-bold text-[#68400f]">
+            Turno para hoy <span aria-hidden="true" className="text-xl transition-transform group-hover:translate-x-1">→</span>
           </span>
         </Link>
+
       </nav>
 
-      <footer className="border-t border-[#d8dfd8] pt-5 text-sm text-[#52635d]">
-        Atención organizada, sin complicaciones.
+      <footer className="flex flex-col gap-3 border-t border-[#d8dfd8] pt-5 text-sm text-[#52635d] sm:flex-row sm:items-center sm:justify-between">
+        <span>Atención organizada, sin complicaciones.</span>
+        <Link className="min-h-11 w-fit rounded-lg px-2 py-2 font-bold text-[#174e43] underline underline-offset-4" href="/cuenta">
+          Iniciar sesión o crear cuenta
+        </Link>
       </footer>
     </div>
   );

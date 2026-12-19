@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -32,7 +33,15 @@ export default function SiteHeader() {
     <header className="relative z-40 border-b border-[#dce3dc] bg-[#fbfcf9]/95">
       <div className="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:min-h-[76px]">
         <Link aria-label="AgendIA, inicio" className="flex min-h-12 items-center gap-3 rounded-lg" href="/">
-          <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#174e43] text-lg font-black text-white">A</span>
+          <Image
+            alt=""
+            aria-hidden="true"
+            className="size-10 shrink-0 rounded-xl object-cover"
+            height={40}
+            priority
+            src="/icons/agendia-icon-192.png"
+            width={40}
+          />
           <span>
             <span className="block text-xl font-extrabold leading-tight text-[#172521]">AgendIA</span>
             <span className="hidden text-xs font-medium text-[#52635d] sm:block">Atención clara y cercana</span>

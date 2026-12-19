@@ -3,7 +3,7 @@ import BookingFlow from "../components/BookingFlow";
 
 export default function AgendarPage() {
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-7 py-5 sm:py-8">
+    <main className="mx-auto flex max-w-3xl flex-col gap-7 py-5 sm:py-8">
       <Link href="/" className="inline-flex min-h-11 w-fit items-center gap-2 rounded-lg px-2 text-base font-semibold text-[#174e43] hover:bg-white/70">
         ← Volver al inicio
       </Link>
@@ -13,6 +13,6 @@ export default function AgendarPage() {
         <p className="mt-3 text-lg leading-7 text-[#52635d]">Sigue los pasos para elegir un servicio y reservar el horario que te convenga.</p>
       </header>
       <BookingFlow />
-    </div>
+    </main>
   );
 }

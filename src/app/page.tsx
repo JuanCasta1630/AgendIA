@@ -2,17 +2,8 @@ import Link from "next/link";
 
 export default function HomePage() {
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-10 py-8 sm:py-12">
-      <header className="space-y-8">
-        <div className="flex items-center gap-3">
-          <span aria-hidden="true" className="grid size-12 place-items-center rounded-2xl bg-[#174e43] text-xl font-black text-white">
-            A
-          </span>
-          <div>
-            <p className="text-2xl font-extrabold leading-none tracking-normal text-[#172521]">AgendIA</p>
-            <p className="mt-1 text-xs font-semibold uppercase text-[#52635d]">Citas con claridad</p>
-          </div>
-        </div>
+    <main className="mx-auto flex max-w-3xl flex-col gap-10 py-8 sm:py-12">
+      <header className="space-y-6">
         <div className="max-w-2xl">
           <p className="mb-3 text-sm font-bold uppercase text-[#a63d2b]">Bienvenido</p>
           <h1 className="text-4xl font-black leading-tight text-[#172521] sm:text-5xl">
@@ -57,10 +48,7 @@ export default function HomePage() {
 
       <footer className="flex flex-col gap-3 border-t border-[#d8dfd8] pt-5 text-sm text-[#52635d] sm:flex-row sm:items-center sm:justify-between">
         <span>Atención organizada, sin complicaciones.</span>
-        <Link className="min-h-11 w-fit rounded-lg px-2 py-2 font-bold text-[#174e43] underline underline-offset-4" href="/cuenta">
-          Iniciar sesión o crear cuenta
-        </Link>
       </footer>
-    </div>
+    </main>
   );
 }

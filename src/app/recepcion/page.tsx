@@ -349,13 +349,13 @@ export default function RecepcionPage() {
 
   if (!supabase) {
     return (
-      <section className="mx-auto flex max-w-lg flex-col gap-3 py-8" role="alert">
+      <main className="mx-auto flex max-w-lg flex-col gap-3 py-8" role="alert">
         <h1 className="text-2xl font-bold text-slate-900">Configuración de Supabase pendiente</h1>
         <p className="text-slate-600">
           Revisa que NEXT_PUBLIC_SUPABASE_URL sea la URL del proyecto y que NEXT_PUBLIC_SUPABASE_ANON_KEY
           sea su clave publishable. Reinicia el servidor después de cambiar .env.local.
         </p>
-      </section>
+      </main>
     );
   }
 
@@ -369,7 +369,7 @@ export default function RecepcionPage() {
 
   if (!session) {
     return (
-      <section className="mx-auto flex max-w-md flex-col gap-6 py-8">
+      <main className="mx-auto flex max-w-md flex-col gap-6 py-8">
         <header>
           <p className="text-sm font-bold uppercase text-[#a63d2b]">AgendIA · Administración</p>
           <h1 className="mt-1 text-2xl font-bold text-slate-900">Panel protegido</h1>
@@ -378,22 +378,22 @@ export default function RecepcionPage() {
         <Link className="grid min-h-12 w-fit place-items-center rounded-xl bg-[#174e43] px-5 font-bold text-white" href="/admin">
           Ir al acceso administrativo
         </Link>
-      </section>
+      </main>
     );
   }
 
   if (!isAdminUser) {
     return (
-      <section className="mx-auto flex max-w-lg flex-col gap-3 py-8" role="alert">
+      <main className="mx-auto flex max-w-lg flex-col gap-3 py-8" role="alert">
         <h1 className="text-2xl font-bold text-slate-900">Acceso restringido</h1>
         <p className="text-slate-600">Tu cuenta no tiene permisos de administrador.</p>
         <button className="min-h-11 w-fit font-bold text-[#174e43] underline" onClick={handleSignOut} type="button">Cerrar sesión</button>
-      </section>
+      </main>
     );
   }
 
   return (
-    <section className="flex flex-col gap-6">
+    <main className="flex flex-col gap-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-xs font-bold uppercase text-[#a63d2b]">AgendIA · Recepción</p>
@@ -678,6 +678,6 @@ export default function RecepcionPage() {
           </section>
         </div>
       )}
-    </section>
+    </main>
   );
 }

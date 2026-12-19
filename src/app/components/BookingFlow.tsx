@@ -21,7 +21,17 @@ type Service = {
   category: string;
 };
 
-export default function BookingFlow() {
+type BookingFlowProps = {
+  initialServiceId?: string;
+  initialDate?: string;
+  initialTime?: string;
+};
+
+export default function BookingFlow({
+  initialServiceId,
+  initialDate,
+  initialTime,
+}: BookingFlowProps) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [services, setServices] = useState<Service[]>([]);
   const [service, setService] = useState<Service | null>(null);
@@ -44,6 +54,7 @@ export default function BookingFlow() {
   const [submitError, setSubmitError] = useState("");
   const [availabilityMessage, setAvailabilityMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [pendingInitialTime, setPendingInitialTime] = useState("");
 
   useEffect(() => {
     if (!supabase) return;
@@ -104,7 +115,17 @@ export default function BookingFlow() {
         if (!response.ok) {
           throw new Error(result.error ?? "No se pudieron cargar los servicios.");
         }
-        setServices(result.services);
+        const nextServices = result.services as Service[];
+        setServices(nextServices);
+        const initialService = nextServices.find((item) => item.id === initialServiceId);
+        if (initialService) {
+          setService(initialService);
+          if (initialDate && /^\d{4}-\d{2}-\d{2}$/.test(initialDate)) {
+            setDate(initialDate);
+            setPendingInitialTime(initialTime ?? "");
+          }
+          setStep(2);
+        }
       } catch (error) {
         if (!controller.signal.aborted) {
           setServicesError(error instanceof Error ? error.message : "No se pudieron cargar los servicios.");
@@ -139,7 +160,18 @@ export default function BookingFlow() {
         if (!response.ok) {
           throw new Error(result.error ?? "No se pudo consultar la disponibilidad.");
         }
-        setSlots(result.slots);
+        const availableSlots: string[] = result.slots;
+        setSlots(availableSlots);
+        if (pendingInitialTime) {
+          const requestedTime = pendingInitialTime;
+          setPendingInitialTime("");
+          if (availableSlots.includes(requestedTime)) {
+            setTime(requestedTime);
+            setStep(3);
+          } else {
+            setAvailabilityMessage("El horario elegido en el asistente ya no está disponible. Selecciona otro.");
+          }
+        }
       } catch (error) {
         if (!controller.signal.aborted) {
           setAvailabilityError(error instanceof Error ? error.message : "No se pudo consultar la disponibilidad.");

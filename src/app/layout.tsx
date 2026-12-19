@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
-import FloatingWhatsApp from "./components/FloatingWhatsApp";
+import FloatingAssistant from "./components/FloatingAssistant";
 import SiteHeader from "./components/SiteHeader";
 import "./global.css";
 
@@ -8,7 +8,7 @@ const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "Agenda tu Cita",
-  description: "Sistema de citas sincronizado con recepción y WhatsApp",
+  description: "Sistema de citas sincronizado con recepción y asistente virtual",
   manifest: "/manifest.json",
 };
 
@@ -36,7 +36,7 @@ export default function RootLayout({
         <div id="main-content" tabIndex={-1} className="mx-auto min-h-screen max-w-6xl px-4 py-6 sm:py-8">
           {children}
         </div>
-        <FloatingWhatsApp />
+        <FloatingAssistant />
       </body>
     </html>
   );
